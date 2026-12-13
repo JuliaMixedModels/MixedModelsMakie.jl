@@ -69,7 +69,8 @@ end
     f = coefplot(m0, m1zc, m1; dodge=0.6, labels=["intercept", "zerocorr", "full"])
     @test save(joinpath(OUTDIR, "coef_sleepstudy_dodge_0.6.png"), f)
     # no effect for a single model
-    @test save(joinpath(OUTDIR, "coef_sleepstudy_dodge_single.png"), coefplot(m1; dodge=0.6))
+    @test save(joinpath(OUTDIR, "coef_sleepstudy_dodge_single.png"),
+               coefplot(m1; dodge=0.6))
     @test_throws ArgumentError coefplot(m0, m1; dodge=1)
     @test_throws ArgumentError coefplot(m0, m1; dodge=-0.1)
 end
