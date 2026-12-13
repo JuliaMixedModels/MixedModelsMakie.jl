@@ -16,6 +16,12 @@ This project follows [Semantic Versioning](https://semver.org/).
 ### Changed
 
 - When multiple models are supplied, `coefplot` now vertically offsets ("dodges") their intervals so that overlapping intervals remain visible. The new `dodge` keyword controls the spread; `dodge=0` restores the previous overlaid display.
+- `ridgeplot` likewise dodges the intervals of multiple bootstrap objects, placing the first on the baseline and the others below it, out of the densities (`dodge` keyword, default 0.2). Intervals are now drawn on top of the densities.
+
+### Fixed
+
+- `ridgeplot` now shows its own x-axis label instead of the one set by the overlaid `coefplot`.
+- `ridgeplot(...; conf_level=missing)` no longer throws a `MethodError`.
 
 ## [0.4.21] - 2026-09-10
 

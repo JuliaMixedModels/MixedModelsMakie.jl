@@ -38,3 +38,30 @@ end
 
 f = ridgeplot(b2; ptype=:σ, histogram=true, bins=20)
 @test save(joinpath(OUTDIR, "ridge_kb07_sigma_hist_bins.png"), f)
+
+# the x label is ridgeplot's, not the one set by coefplot!
+f = ridgeplot(b1)
+@test startswith(only(contents(f[1, 1])).xlabel[], "Normalized bootstrap density")
+
+# previously failed because the density loop clobbered a local variable
+f = ridgeplot(b0, b1; conf_level=missing)
+@test save(joinpath(OUTDIR, "ridge_sleepstudy_noci.png"), f)
+
+@testset "dodge" begin
+    b1zc = parametricbootstrap(MersenneTwister(42), 500, m1zc; progress,
+                               optsum_overrides=(; ftol_rel=1e-6))
+    labels = ["intercept-only", "zerocorr", "full"]
+    f = ridgeplot(b0, b1zc, b1; labels)
+    @test save(joinpath(OUTDIR, "ridge_sleepstudy_dodge.png"), f)
+    f = ridgeplot(b0, b1zc, b1; labels, dodge=0)
+    @test save(joinpath(OUTDIR, "ridge_sleepstudy_nododge.png"), f)
+    f = ridgeplot(b1zc, b1; labels=labels[2:3], ptype=:σ, histogram=true)
+    @test save(joinpath(OUTDIR, "ridge_sleepstudy_dodge_σ_hist.png"), f)
+    @test_throws ArgumentError ridgeplot(b0, b1; dodge=1)
+
+    # downward dodging for ridgeplot, centered for coefplot
+    @test MixedModelsMakie._dodge_offsets(3, 0.2; align=:top) ≈ [0.0, -0.1, -0.2]
+    @test MixedModelsMakie._dodge_offsets(3, 0.2) ≈ [0.1, 0.0, -0.1]
+    @test MixedModelsMakie._dodge_offsets(1, 0.2; align=:top) == [0.0]
+    @test_throws ArgumentError MixedModelsMakie._dodge_offsets(2, 0.2; align=:bottom)
+end

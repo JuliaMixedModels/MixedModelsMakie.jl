@@ -106,6 +106,7 @@ function coefplot!(ax::Axis, xs::Union{MixedModel,MixedModelBootstrap,MixedModel
                    ptype=nothing,
                    group=nothing,
                    dodge=0.3,
+                   _offsets=nothing,
                    scatter_attributes=(;),
                    errorbars_attributes=(;),
                    show_legend=length(xs) > 1,
@@ -124,10 +125,11 @@ function coefplot!(ax::Axis, xs::Union{MixedModel,MixedModelBootstrap,MixedModel
         attributes = merge((; color=color), attributes)
     end
 
-    0 <= dodge < 1 || throw(ArgumentError("`dodge` must be in [0, 1), got $(dodge)"))
-    nxs = length(xs)
-    # first model on top, centered on the row's tick
-    offsets = nxs > 1 ? range(dodge / 2, -dodge / 2; length=nxs) : (0.0,)
+    # `_offsets` is internal: it lets `ridgeplot!`, which draws one bootstrap per call,
+    # place each bootstrap at its position within the dodged group
+    offsets = something(_offsets, _dodge_offsets(length(xs), dodge))
+    length(offsets) == length(xs) ||
+        throw(ArgumentError("`_offsets` must have one entry per model"))
 
     for (x, label, offset) in zip(xs, labels, offsets)
         ci = confint_table(x, conf_level; show_intercept, ptype, group)
