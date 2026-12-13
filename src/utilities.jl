@@ -93,6 +93,7 @@ function _profile_table(pr::MixedModelProfile, ptype; group=nothing, level=0.95)
         est = Float64[]
         for (fn, re) in zip(MixedModels.fnames(m), m.reterms),
             (cn, v) in zip(re.cnames, m.σs[fn])
+
             push!(groups, string(fn))
             push!(names, cn)
             push!(est, v)
