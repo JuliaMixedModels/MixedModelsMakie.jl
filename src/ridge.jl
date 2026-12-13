@@ -5,6 +5,7 @@
     ridgeplot!(ax::Axis, xs::MixedModelBootstrap...;
                conf_level=0.95, vline_at_zero=true, show_intercept=true,
                ptype=:β,
+               dodge=0.2,
                scatter_attributes=(;),
                errorbars_attributes=(;),
                band_attributes=(;),
@@ -42,6 +43,12 @@ represent. `bins` is forwarded to `StatsBase.fit(Histogram, ...; nbins=bins)`
 when `histogram=true`; otherwise `StatsBase`'s automatic bin selection is used.
 
 The highest density interval corresponding to `conf_level` is marked with a bar at the bottom of each density.
+When multiple bootstrap objects are supplied, these intervals are vertically offset
+("dodged") so that overlapping intervals remain visible: the first bootstrap's interval
+sits on the baseline of the row and the others are placed successively below it, so that
+no interval lies inside a density. `dodge` is the total vertical spread of the offsets,
+in units of the spacing between rows; `dodge=0` overlays the intervals on the baseline.
+It has no effect for a single bootstrap. See also [`coefplot`](@ref).
 Setting `conf_level=missing` removes the markings for the highest density interval.
 
 `attributes` are passed onto [`coefplot`](@ref), `band!` and `lines!`.
@@ -122,6 +129,7 @@ function ridgeplot!(ax::Axis, xs::MixedModelBootstrap...;
                     group=nothing,
                     histogram=false,
                     bins=nothing,
+                    dodge=0.2,
                     scatter_attributes=(;),
                     errorbars_attributes=(;),
                     band_attributes=(;),
@@ -154,6 +162,8 @@ function ridgeplot!(ax::Axis, xs::MixedModelBootstrap...;
     end
 
     attributes = _extract_title!(ax, attributes)
+    # intervals hang below the baseline, so that none of them lie inside a density
+    offsets = _dodge_offsets(length(xs), dodge; align=:top)
 
     for (idx, (bootstrap, label)) in enumerate(zip(xs, labels))
         df = _bootstrap_longtable(bootstrap, ptype; group)
@@ -167,21 +177,6 @@ function ridgeplot!(ax::Axis, xs::MixedModelBootstrap...;
                     first(cn)))) => :kde)
         else
             combine(gdf, :value => kde => :kde)
-        end
-
-        if !ismissing(conf_level)
-            coefplot!(ax, bootstrap;
-                      conf_level,
-                      vline_at_zero,
-                      show_intercept,
-                      ptype,
-                      group,
-                      show_legend=false,
-                      color=Cycled(idx),
-                      labels=[label],
-                      scatter_attributes,
-                      errorbars_attributes,
-                      attributes...)
         end
 
         for (offset, row) in enumerate(reverse(eachrow(dens)))
@@ -212,6 +207,26 @@ function ridgeplot!(ax::Axis, xs::MixedModelBootstrap...;
                    attributes...,
                    lines_attributes...,
                    label)
+        end
+    end
+
+    # drawn after all densities so that the (semi-transparent) bands don't
+    # cover the intervals, which matters especially when they are dodged
+    if !ismissing(conf_level)
+        for (idx, (bootstrap, label)) in enumerate(zip(xs, labels))
+            coefplot!(ax, bootstrap;
+                      conf_level,
+                      vline_at_zero,
+                      show_intercept,
+                      ptype,
+                      group,
+                      show_legend=false,
+                      color=Cycled(idx),
+                      labels=[label],
+                      _offsets=offsets[idx:idx],
+                      scatter_attributes,
+                      errorbars_attributes,
+                      attributes...)
         end
     end
 

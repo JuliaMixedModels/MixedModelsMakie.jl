@@ -276,6 +276,28 @@ function confint_table(x::MixedModelProfile, level=0.95; ptype=:β, show_interce
 end
 
 """
+    _dodge_offsets(n::Integer, dodge::Real; align=:center)
+
+Return the vertical offsets used to "dodge" `n` overlaid intervals within a row:
+`n` evenly spaced values spanning `dodge` in total, with the first offset on top.
+With `align=:center`, the offsets are centered on zero; with `align=:top`, the
+first offset is zero and the rest lie below it. For a single interval the offset
+is zero.
+"""
+function _dodge_offsets(n::Integer, dodge::Real; align=:center)
+    0 <= dodge < 1 || throw(ArgumentError("`dodge` must be in [0, 1), got $(dodge)"))
+    n > 1 || return [0.0]
+    top = if align === :center
+        dodge / 2
+    elseif align === :top
+        zero(dodge / 2)
+    else
+        throw(ArgumentError("`align` must be :center or :top, got $(align)"))
+    end
+    return collect(range(top, top - dodge; length=n))
+end
+
+"""
     _extract_title!(ax::Axis, kwargs)::Base.Pairs
 
 If a title is present in kwargs, use it to set the axis title.
