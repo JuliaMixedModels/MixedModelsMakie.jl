@@ -38,3 +38,7 @@ end
 
 f = ridgeplot(b2; ptype=:σ, histogram=true, bins=20)
 @test save(joinpath(OUTDIR, "ridge_kb07_sigma_hist_bins.png"), f)
+
+# the x label is ridgeplot's, not the one set by coefplot!
+f = ridgeplot(b1)
+@test startswith(only(contents(f[1, 1])).xlabel[], "Normalized bootstrap density")

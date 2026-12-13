@@ -154,7 +154,6 @@ function ridgeplot!(ax::Axis, xs::MixedModelBootstrap...;
     end
 
     attributes = _extract_title!(ax, attributes)
-    ax.xlabel = xlabel
 
     for (idx, (bootstrap, label)) in enumerate(zip(xs, labels))
         df = _bootstrap_longtable(bootstrap, ptype; group)
@@ -229,6 +228,8 @@ function ridgeplot!(ax::Axis, xs::MixedModelBootstrap...;
     end
 
     reset_limits!(ax)
+    # set after coefplot!, which would otherwise overwrite it with its own label
+    ax.xlabel = xlabel
 
     return ax
 end
