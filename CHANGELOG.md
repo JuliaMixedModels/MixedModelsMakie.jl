@@ -13,6 +13,10 @@ This project follows [Semantic Versioning](https://semver.org/).
 
 - `coefplot` (and `confint_table`) accept a `MixedModelProfile`, displaying profile-likelihood intervals for `ptype ∈ (:β, :σ, :θ)`, with labels matching those for `MixedModelBootstrap`.
 
+### Changed
+
+- When multiple models are supplied, `coefplot` now vertically offsets ("dodges") their intervals so that overlapping intervals remain visible. The new `dodge` keyword controls the spread; `dodge=0` restores the previous overlaid display.
+
 ## [0.4.21] - 2026-09-10
 
 ### Added
