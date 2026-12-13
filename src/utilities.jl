@@ -45,6 +45,87 @@ function _bootstrap_longtable(bsamp::MixedModelBootstrap, ptype; group=nothing)
     end
 end
 
+"""
+    _profile_table(pr::MixedModelProfile, ptype; group=nothing, level=0.95)
+
+Return a DataFrame with columns `:coefname`, `:group`, `:estimate`, `:lower`, `:upper`
+of profile-based confidence intervals for the requested `ptype` (`:β`, `:σ`, or `:θ`).
+
+Labels follow the same scheme as [`_bootstrap_longtable`](@ref), so that profiles and
+bootstrap samples of the same model can be compared: fixed-effect names for `:β`,
+`"group: name"` and `"residual"` (listed last) for `:σ`, and the positional
+`θ1`, `θ2`, ... for `:θ`.
+
+The interval for a parameter is obtained by evaluating its reverse spline at
+`±sqrt(quantile(Chisq(1), level))`, exactly as `confint(::MixedModelProfile)` does,
+but `θ` (which `confint` omits) is also supported. A parameter without a reverse
+spline (e.g. because its profile is flat) has its estimate from the model and
+`NaN` for the interval limits.
+
+Correlation parameters (`:ρ`) are not profiled by MixedModels.jl, so they are not
+supported. Fixed effects are not profiled for models fit by REML.
+"""
+function _profile_table(pr::MixedModelProfile, ptype; group=nothing, level=0.95)
+    ptype = _normalize_ptype(something(ptype, :β))
+    ptype === :ρ &&
+        throw(ArgumentError("Correlation parameters (ρ) are not profiled, so `ptype=:ρ` is not supported for a MixedModelProfile."))
+    ptype in (:β, :σ, :θ) || throw(ArgumentError("ptype $(ptype) not supported"))
+    _validate_group(ptype, group)
+    m = pr.m
+    # the profile table's columns are positional symbols (β1, β2, ..., σ, σ1, ...),
+    # in the same order as the corresponding model quantities
+    cols = filter(propertynames(pr.tbl)) do s
+        return startswith(string(s), string(ptype))
+    end
+    if ptype === :β
+        syms = collect(cols)
+        names = fixefnames(m)
+        groups = fill(missing, length(names))
+        est = fixef(m)
+        if !any(in(keys(pr.rev)), syms)
+            throw(ArgumentError("Fixed effects were not profiled (model fit by REML?)."))
+        end
+    elseif ptype === :σ
+        # residual σ is listed first in the profile, but last in bootstrap allpars
+        syms = [filter(!=(:σ), collect(cols)); :σ]
+        groups = Union{Missing,String}[]
+        names = Union{Missing,String}[]
+        est = Float64[]
+        for (fn, re) in zip(MixedModels.fnames(m), m.reterms),
+            (cn, v) in zip(re.cnames, m.σs[fn])
+
+            push!(groups, string(fn))
+            push!(names, cn)
+            push!(est, v)
+        end
+        push!(groups, "residual")
+        push!(names, missing)
+        push!(est, m.σ)
+    else # θ
+        syms = collect(cols)
+        names = string.(syms)
+        groups = fill(missing, length(names))
+        est = m.θ
+    end
+    length(syms) == length(names) ||
+        throw(ArgumentError("Unable to match profile parameters to model parameters."))
+
+    cutoff = sqrt(quantile(Chisq(1), level))
+    rev = pr.rev
+    df = DataFrame(;
+                   coefname=ptype === :θ ? names : _allparlabel.(groups, names),
+                   group=groups,
+                   estimate=[haskey(rev, s) ? rev[s](0) : e for (s, e) in zip(syms, est)],
+                   lower=[haskey(rev, s) ? rev[s](-cutoff) : NaN for s in syms],
+                   upper=[haskey(rev, s) ? rev[s](cutoff) : NaN for s in syms])
+    if !isnothing(group)
+        filter!(:group => isequal(string(group)), df)
+        isempty(df) &&
+            throw(ArgumentError("No $(ptype) parameters found for group $(group)."))
+    end
+    return df
+end
+
 function _coefnames(x::MixedModel, ptype::Nothing=nothing; show_intercept=true,
                     group=nothing)
     isnothing(group) || throw(ArgumentError("`group` not supported for MixedModel"))
@@ -65,6 +146,12 @@ function _coefnames(x::MixedModelBootstrap, ptype; show_intercept=true, group=no
         # factors/RE terms in the order MixedModels.jl emits them)
         return unique(_bootstrap_longtable(x, ptype; group).coefname)
     end
+end
+
+function _coefnames(x::MixedModelProfile, ptype; show_intercept=true, group=nothing)
+    ptype = _normalize_ptype(something(ptype, :β))
+    cn = _profile_table(x, ptype; group).coefname
+    return (ptype === :β && !show_intercept) ? filter!(!=("(Intercept)"), cn) : cn
 end
 
 _cols_to_idx(::Vector{String}, cols) = cols
@@ -98,6 +185,7 @@ end
 """
     confint_table(x::MixedModel, level=0.95; show_intercept=true)
     confint_table(x::MixedModelBootstrap, level=0.95; show_intercept=true)
+    confint_table(x::MixedModelProfile, level=0.95; show_intercept=true)
 
 Return a DataFrame of coefficient names, point estimates and confidence intervals.
 
@@ -106,6 +194,9 @@ Return a DataFrame of coefficient names, point estimates and confidence interval
 For `MixedModels`, the intervals are computed using the standard errors and the asymptotic
 Wald approximation (e.g. est±1.96*se for 95% intervals). For `MixedModelBootstrap`, the intervals
 are computed using `shortestcovint`, and the point estimate re-computed as the mean of the bootstrap values.
+For `MixedModelProfile`, the intervals are profile-likelihood intervals
+(see `confint(::MixedModelProfile)`) and `ptype ∈ (:β, :σ, :θ)` is supported, with the
+same labels as for `MixedModelBootstrap`; correlations (`:ρ`) are not profiled.
 
 For `MixedModelBootstrap`, `ptype` selects which parameters to summarize:
 `:β` (fixed effects, default), `:σ` (random-effect standard deviations,
@@ -172,6 +263,16 @@ function confint_table(x::MixedModelBootstrap, level=0.95; ptype=:β, show_inter
         df = innerjoin(est, select(hdi_df, :coefname, :lower, :upper); on=:coefname)
     end
     return filter!(:coefname => in(_coefnames(x, ptype; show_intercept, group)), df)
+end
+
+function confint_table(x::MixedModelProfile, level=0.95; ptype=:β, show_intercept=true,
+                       group=nothing)
+    ptype = _normalize_ptype(something(ptype, :β))
+    df = select!(_profile_table(x, ptype; group, level), Not(:group))
+    if ptype === :β && !show_intercept
+        filter!(:coefname => !=("(Intercept)"), df)
+    end
+    return df
 end
 
 """

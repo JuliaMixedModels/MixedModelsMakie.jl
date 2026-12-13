@@ -7,6 +7,12 @@ This project follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.4.22] - 2026-12-12
+
+### Added
+
+- `coefplot` (and `confint_table`) accept a `MixedModelProfile`, displaying profile-likelihood intervals for `ptype ∈ (:β, :σ, :θ)`, with labels matching those for `MixedModelBootstrap`.
+
 ## [0.4.21] - 2026-09-10
 
 ### Added
@@ -392,7 +398,8 @@ Initial release.
 - Online documentation. ([#9])
 
 <!-- Versions -->
-[Unreleased]: https://github.com/palday/MixedModelsMakie.jl/compare/v0.4.21...HEAD
+[Unreleased]: https://github.com/palday/MixedModelsMakie.jl/compare/v0.4.22...HEAD
+[0.4.22]: https://github.com/palday/MixedModelsMakie.jl/compare/v0.4.21...v0.4.22
 [0.4.21]: https://github.com/palday/MixedModelsMakie.jl/compare/v0.4.20...v0.4.21
 [0.4.20]: https://github.com/palday/MixedModelsMakie.jl/compare/v0.4.19...v0.4.20
 [0.4.19]: https://github.com/palday/MixedModelsMakie.jl/compare/v0.4.18...v0.4.19

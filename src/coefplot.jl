@@ -1,8 +1,8 @@
 """
-    coefplot(xs::Union{MixedModel,MixedModelBootstrap}...; kwargs...)::Figure
-    coefplot!(fig::$(Indexable), xs::Union{MixedModel,MixedModelBootstrap}...;
+    coefplot(xs::Union{MixedModel,MixedModelBootstrap,MixedModelProfile}...; kwargs...)::Figure
+    coefplot!(fig::$(Indexable), xs::Union{MixedModel,MixedModelBootstrap,MixedModelProfile}...;
               show_legend=length(xs) > 1, legend_attributes=(;), kwargs...)
-    coefplot!(ax::Axis, xs::Union{MixedModel,MixedModelBootstrap}...;
+    coefplot!(ax::Axis, xs::Union{MixedModel,MixedModelBootstrap,MixedModelProfile}...;
               conf_level=0.95, vline_at_zero=true, show_intercept=true,
               ptype=nothing,
               scatter_attributes=(;),
@@ -20,6 +20,12 @@ For a `MixedModelBootstrap`, `ptype` selects which parameters to plot: `:β`
 (fixed effects, default), `:σ`, `:ρ`, or `:θ` (see [`ridgeplot`](@ref) for
 details; the ASCII aliases `:sigma`, `:rho`, `:theta` are also accepted).
 `ptype` is not supported for a plain `MixedModel`.
+
+For a `MixedModelProfile`, the intervals are profile-likelihood intervals and
+`ptype` may be `:β` (default), `:σ` or `:θ`. Correlation parameters (`:ρ`) are not
+profiled by MixedModels.jl and so are not supported. Parameter labels match those
+used for a `MixedModelBootstrap`, so profiles and bootstrap samples of the same model
+can be overlaid for comparison.
 
 `group` restricts `ptype ∈ (:σ, :ρ)` to a single grouping factor, e.g.
 `group=:subj`. It is not supported for `:β`/`:θ` or for a plain `MixedModel`.
@@ -50,7 +56,7 @@ The mutating methods return the original object.
     are excluded. When multiple models are provided, they must have the same
     coefficient names _after_ dropping inestimable coefficients.
 """
-function coefplot(xs::Union{MixedModel,MixedModelBootstrap}...;
+function coefplot(xs::Union{MixedModel,MixedModelBootstrap,MixedModelProfile}...;
                   show_intercept=true,
                   show_legend=length(xs) > 1,
                   ptype=nothing,
@@ -69,7 +75,8 @@ function coefplot(xs::Union{MixedModel,MixedModelBootstrap}...;
 end
 
 """$(@doc coefplot)"""
-function coefplot!(fig::Indexable, xs::Union{MixedModel,MixedModelBootstrap}...;
+function coefplot!(fig::Indexable,
+                   xs::Union{MixedModel,MixedModelBootstrap,MixedModelProfile}...;
                    show_legend=true, legend_attributes=(;), kwargs...)
     ax = Axis(fig[1, 1])
     kwargs = _extract_title!(ax, kwargs)
@@ -85,7 +92,7 @@ function coefplot!(fig::Indexable, xs::Union{MixedModel,MixedModelBootstrap}...;
 end
 
 """$(@doc coefplot)"""
-function coefplot!(ax::Axis, xs::Union{MixedModel,MixedModelBootstrap}...;
+function coefplot!(ax::Axis, xs::Union{MixedModel,MixedModelBootstrap,MixedModelProfile}...;
                    conf_level=0.95,
                    vline_at_zero=true,
                    show_intercept=true,
