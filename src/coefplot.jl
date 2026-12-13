@@ -5,6 +5,7 @@
     coefplot!(ax::Axis, xs::Union{MixedModel,MixedModelBootstrap,MixedModelProfile}...;
               conf_level=0.95, vline_at_zero=true, show_intercept=true,
               ptype=nothing,
+              dodge=0.3,
               scatter_attributes=(;),
               errorbars_attributes=(;),
               show_legend=length(xs) > 1,
@@ -29,6 +30,12 @@ can be overlaid for comparison.
 
 `group` restricts `ptype ∈ (:σ, :ρ)` to a single grouping factor, e.g.
 `group=:subj`. It is not supported for `:β`/`:θ` or for a plain `MixedModel`.
+
+When multiple models are supplied, their intervals are vertically offset ("dodged")
+within each coefficient's row so that overlapping intervals remain visible. `dodge`
+is the total vertical spread of the offsets, in units of the spacing between rows,
+with the first model on top; `dodge=0` overlays the intervals at the same height.
+It has no effect for a single model.
 
 `attributes` are passed onto both `scatter!` and `errorbars!`, while
 `scatter_attributes` and `errorbars_attributes` are passed only onto `scatter!` and
@@ -98,6 +105,7 @@ function coefplot!(ax::Axis, xs::Union{MixedModel,MixedModelBootstrap,MixedModel
                    show_intercept=true,
                    ptype=nothing,
                    group=nothing,
+                   dodge=0.3,
                    scatter_attributes=(;),
                    errorbars_attributes=(;),
                    show_legend=length(xs) > 1,
@@ -116,9 +124,14 @@ function coefplot!(ax::Axis, xs::Union{MixedModel,MixedModelBootstrap,MixedModel
         attributes = merge((; color=color), attributes)
     end
 
-    for (x, label) in zip(xs, labels)
+    0 <= dodge < 1 || throw(ArgumentError("`dodge` must be in [0, 1), got $(dodge)"))
+    nxs = length(xs)
+    # first model on top, centered on the row's tick
+    offsets = nxs > 1 ? range(dodge / 2, -dodge / 2; length=nxs) : (0.0,)
+
+    for (x, label, offset) in zip(xs, labels, offsets)
         ci = confint_table(x, conf_level; show_intercept, ptype, group)
-        y = nrow(ci):-1:1
+        y = (nrow(ci):-1:1) .+ offset
         xvals = ci.estimate
         scatter!(ax, xvals, y; attributes..., scatter_attributes..., label)
         errorbars!(ax, xvals, y, xvals .- ci.lower, ci.upper .- xvals;
