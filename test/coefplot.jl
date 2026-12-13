@@ -27,3 +27,38 @@ for ptype in (:σ, :ρ)
     local f = coefplot(b2; ptype, group=:item)
     @test save(joinpath(OUTDIR, "coef_kb07_$(ptype)_item.png"), f)
 end
+
+@testset "MixedModelProfile" begin
+    prc = profile(m1)
+    f = coefplot(prc)
+    @test save(joinpath(OUTDIR, "coef_sleepstudy_profile.png"), f)
+    for ptype in (:σ, :θ)
+        local f = coefplot(prc; ptype)
+        @test save(joinpath(OUTDIR, "coef_sleepstudy_profile_$(ptype).png"), f)
+    end
+    f = coefplot(m1, prc, b1; labels=["Wald", "profile", "bootstrap"])
+    @test save(joinpath(OUTDIR, "coef_sleepstudy_profile_vs_boot.png"), f)
+    f = coefplot(prc, b1; ptype=:σ, labels=["profile", "bootstrap"])
+    @test save(joinpath(OUTDIR, "coef_sleepstudy_profile_vs_boot_σ.png"), f)
+
+    ci = MixedModelsMakie.confint_table(prc)
+    ref = DataFrame(Tables.rowtable(confint(prc)))
+    filter!(:par => startswith("β") ∘ string, ref)
+    @test ci.coefname == fixefnames(m1)
+    @test ci.estimate ≈ ref.estimate
+    @test ci.lower ≈ ref.lower
+    @test ci.upper ≈ ref.upper
+
+    ci = MixedModelsMakie.confint_table(prc; ptype=:σ)
+    @test ci.coefname == MixedModelsMakie.confint_table(b1; ptype=:σ).coefname
+    @test last(ci.estimate) ≈ m1.σ
+    @test MixedModelsMakie.confint_table(prc; ptype=:σ, group=:subj).coefname ==
+          ["subj: (Intercept)", "subj: days"]
+    @test MixedModelsMakie.confint_table(prc; ptype=:θ).coefname == ["θ1", "θ2", "θ3"]
+    @test MixedModelsMakie.confint_table(prc; show_intercept=false).coefname == ["days"]
+    @test all(ci.lower .< ci.estimate .< ci.upper)
+
+    @test_throws ArgumentError coefplot(prc; ptype=:ρ)
+    @test_throws ArgumentError coefplot(prc; group=:subj)
+    @test_throws ArgumentError coefplot(prc; ptype=:σ, group=:item)
+end
