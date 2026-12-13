@@ -188,19 +188,19 @@ function ridgeplot!(ax::Axis, xs::MixedModelBootstrap...;
             if histogram
                 # a histogram respects parameter bounds by construction, so
                 # there is no spillover to truncate
-                x = row.kde.x
+                xd = row.kde.x
                 density = row.kde.density
             else
                 # kernel smoothing can leak density past a hard support
                 # boundary (e.g. negative σ, |ρ| > 1); truncate the curve
                 lo, hi = _parambounds(ptype, bootstrap, row.coefname)
                 keep = lo .<= row.kde.x .<= hi
-                x = row.kde.x[keep]
+                xd = row.kde.x[keep]
                 density = row.kde.density[keep]
             end
             dd = 0.95 * density ./ maximum(density)
-            lower = Point2f.(x, offset)
-            upper = Point2f.(x, dd .+ offset)
+            lower = Point2f.(xd, offset)
+            upper = Point2f.(xd, dd .+ offset)
             band!(ax, lower, upper;
                   color=Cycled(idx),
                   alpha=0.3,

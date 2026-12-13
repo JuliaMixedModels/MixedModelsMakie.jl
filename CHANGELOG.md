@@ -20,6 +20,7 @@ This project follows [Semantic Versioning](https://semver.org/).
 ### Fixed
 
 - `ridgeplot` now shows its own x-axis label instead of the one set by the overlaid `coefplot`.
+- `ridgeplot(...; conf_level=missing)` no longer throws a `MethodError`.
 
 ## [0.4.21] - 2026-09-10
 

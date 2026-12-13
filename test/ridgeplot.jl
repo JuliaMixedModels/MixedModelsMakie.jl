@@ -42,3 +42,7 @@ f = ridgeplot(b2; ptype=:σ, histogram=true, bins=20)
 # the x label is ridgeplot's, not the one set by coefplot!
 f = ridgeplot(b1)
 @test startswith(only(contents(f[1, 1])).xlabel[], "Normalized bootstrap density")
+
+# previously failed because the density loop clobbered a local variable
+f = ridgeplot(b0, b1; conf_level=missing)
+@test save(joinpath(OUTDIR, "ridge_sleepstudy_noci.png"), f)
